@@ -1,0 +1,22 @@
+{
+  "name": "rag-3d-explainer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone Arabic RTL interactive 3D walkthrough explaining Retrieval-Augmented Generation (RAG) architecture.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.8"
+  }
+}

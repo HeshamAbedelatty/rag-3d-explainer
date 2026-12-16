@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>الاسترجاع المعزّز بالتوليد (RAG) — جولة ثلاثية الأبعاد تفاعلية</title>
+    <meta
+      name="description"
+      content="تجربة ثلاثية الأبعاد تفاعلية باللغة العربية تشرح كيفية عمل أنظمة الاسترجاع المعزّز بالتوليد (RAG) خطوة بخطوة، بدءًا من الصندوق الأسود وحتى التوليد المسند بالمصادر."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <a class="skip-link" href="#walkthrough-panel">الانتقال إلى لوحة الشرح والتحكم</a>
+
+    <div class="app-shell">
+      <header class="topbar" aria-label="رأس التطبيق">
+        <div class="topbar-brand">
+          <span class="brand-mark" aria-hidden="true">RAG</span>
+          <div class="brand-text">
+            <h1>الاسترجاع المعزّز بالتوليد (RAG)</h1>
+            <p class="brand-subtitle">جولة معمارية ثلاثية الأبعاد — من الصندوق الأسود إلى التوليد المسند</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="simulation-badge" title="محاكاة بصرية تعليمية لا تجري استرجاعًا فعليًا">
+            محاكاة تعليمية توضيحية
+          </span>
+          <button
+            id="btn-reset-camera"
+            type="button"
+            class="icon-btn"
+            aria-label="إعادة ضبط زاوية الكاميرا للمرحلة الحالية"
+            title="إعادة ضبط الكاميرا"
+          >
+            إعادة ضبط الكاميرا
+          </button>
+          <button
+            id="btn-restart-top"
+            type="button"
+            class="icon-btn icon-btn--accent"
+            aria-label="إعادة بدء الجولة من المرحلة الأولى"
+            title="إعادة البدء"
+          >
+            إعادة البدء
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section
+          id="scene-viewport"
+          class="scene-viewport"
+          aria-label="المشهد التفاعلي ثلاثي الأبعاد لنظام RAG"
+        >
+          <canvas id="rag-canvas" class="rag-canvas"></canvas>
+
+          <div class="canvas-hud canvas-hud--top">
+            <div id="hud-phase-pill" class="hud-pill hud-pill--overview">
+              <span class="hud-dot" aria-hidden="true"></span>
+              <span id="hud-phase-text">نظرة عامة — الصندوق الأسود</span>
+            </div>
+            <div id="hud-stage-badge" class="hud-pill hud-pill--stage">
+              المرحلة 1 من 6
+            </div>
+          </div>
+
+          <div class="canvas-hud canvas-hud--bottom">
+            <div id="scene-hint" class="scene-hint">
+              اسحب لتدوير المشهد • مرّر للتقريب • اضغط التالي لفتح الصندوق والانتقال للمراحل
+            </div>
+            <div id="stage-control-wrap" class="stage-control-wrap" hidden>
+              <button id="btn-stage-interactive" type="button" class="stage-interactive-btn"></button>
+              <span id="stage-interactive-caption" class="stage-interactive-caption"></span>
+            </div>
+          </div>
+
+          <div
+            id="webgl-error-panel"
+            class="webgl-error-panel"
+            role="alert"
+            aria-live="assertive"
+            hidden
+          >
+            <div class="webgl-error-card">
+              <div class="webgl-error-icon" aria-hidden="true">!</div>
+              <h2>تعذّر تشغيل العرض ثلاثي الأبعاد (WebGL)</h2>
+              <p id="webgl-error-message">
+                لم يتمكّن المتصفح أو الجهاز من تهيئة سياق الرسوميات ثلاثية الأبعاد WebGL.
+              </p>
+              <p class="webgl-error-hint">
+                يمكنك متابعة قراءة الشرح المعماري الكامل لجميع المراحل الست عبر لوحة الشرح، أو تفعيل تسريع العتاد في المتصفح ثم إعادة المحاولة.
+              </p>
+              <button id="btn-retry-webgl" type="button" class="primary-btn">
+                إعادة محاولة تشغيل العرض ثلاثي الأبعاد
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <aside
+          id="walkthrough-panel"
+          class="walkthrough-panel"
+          aria-label="لوحة الشرح التقني والتحكم بالمراحل"
+        >
+          <nav class="stepper" aria-label="اختيار المرحلة">
+            <ol id="stepper-list" class="stepper-list"></ol>
+          </nav>
+
+          <div id="panel-scroll" class="panel-scroll" tabindex="0">
+            <header class="stage-header">
+              <div class="stage-meta-row">
+                <span id="stage-number-tag" class="stage-number-tag">المرحلة ١ / ٦</span>
+                <span id="stage-phase-tag" class="stage-phase-tag">نظرة عامة</span>
+              </div>
+              <h2 id="stage-title" class="stage-title"></h2>
+              <p id="stage-subtitle" class="stage-subtitle"></p>
+            </header>
+
+            <section class="card card--summary" aria-label="الملخص المفاهيمي">
+              <p id="stage-summary" class="stage-summary-text"></p>
+            </section>
+
+            <section class="card card--io" aria-label="تدفق المرحلة: المدخلات والعملية والمخرجات">
+              <h3 class="card-heading">تدفق المرحلة (I/O)</h3>
+              <dl class="io-grid">
+                <div class="io-item">
+                  <dt>المدخلات</dt>
+                  <dd id="stage-input"></dd>
+                </div>
+                <div class="io-item">
+                  <dt>العملية</dt>
+                  <dd id="stage-operation"></dd>
+                </div>
+                <div class="io-item">
+                  <dt>المخرجات</dt>
+                  <dd id="stage-output"></dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="card card--distinction" aria-label="المفاهيم الأساسية مقابل خيارات التنفيذ">
+              <h3 class="card-heading">متطلب أساسي مقابل خيار تنفيذ</h3>
+              <div class="distinction-columns">
+                <div class="distinction-col">
+                  <h4 class="sub-heading sub-heading--required">مفاهيم أساسية لازمة</h4>
+                  <ul id="stage-required-list" class="bullet-list"></ul>
+                </div>
+                <div class="distinction-col">
+                  <h4 class="sub-heading sub-heading--choice">خيارات تنفيذ شائعة</h4>
+                  <ul id="stage-choices-list" class="bullet-list"></ul>
+                </div>
+              </div>
+            </section>
+
+            <section class="card card--tradeoffs" aria-label="المقايضات التصميمية">
+              <h3 class="card-heading">المقايضات التصميمية</h3>
+              <ul id="stage-tradeoffs-list" class="bullet-list"></ul>
+            </section>
+
+            <section class="card card--limitations" aria-label="القيود وأنماط الفشل">
+              <h3 class="card-heading">القيود وأنماط الفشل واللايقين</h3>
+              <ul id="stage-limitations-list" class="bullet-list bullet-list--warning"></ul>
+            </section>
+
+            <section class="card card--verification" aria-label="المنطق الهندسي وخلاصة التحقق">
+              <h3 class="card-heading">خلاصة التحقق والمنطق الهندسي</h3>
+              <p id="stage-rationale" class="verification-text"></p>
+              <p id="stage-uncertainty" class="uncertainty-note"></p>
+            </section>
+          </div>
+
+          <footer class="walkthrough-footer" aria-label="أزرار التنقل بين المراحل">
+            <button id="btn-prev" type="button" class="nav-btn nav-btn--secondary">
+              السابق
+            </button>
+
+            <div class="progress-indicator" aria-live="polite">
+              <div class="progress-track" aria-hidden="true">
+                <div id="progress-fill" class="progress-fill"></div>
+              </div>
+              <span id="progress-label" class="progress-label">1 / 6</span>
+            </div>
+
+            <button id="btn-next" type="button" class="nav-btn nav-btn--primary">
+              التالي
+            </button>
+          </footer>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
