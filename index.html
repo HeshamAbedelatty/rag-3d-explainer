@@ -23,7 +23,7 @@
         <div class="topbar-brand">
           <span class="brand-mark" aria-hidden="true">RAG</span>
           <div class="brand-text">
-            <h1>الاسترجاع المعزّز بالتوليد (RAG)</h1>
+            <h1>الاسترجاع المعزّز بالتوليد <bdi dir="ltr">(RAG)</bdi></h1>
             <p class="brand-subtitle">جولة معمارية ثلاثية الأبعاد — من الصندوق الأسود إلى التوليد المسند</p>
           </div>
         </div>
@@ -33,13 +33,31 @@
             محاكاة تعليمية توضيحية
           </span>
           <button
+            id="btn-overview-pipeline"
+            type="button"
+            class="icon-btn"
+            aria-pressed="false"
+            title="عرض كامل مراحل الأنبوب دفعة واحدة"
+          >
+            الأنبوب الكامل
+          </button>
+          <button
+            id="btn-autoplay"
+            type="button"
+            class="icon-btn"
+            aria-pressed="false"
+            title="تشغيل أو إيقاف الجولة التلقائية"
+          >
+            تشغيل تلقائي
+          </button>
+          <button
             id="btn-reset-camera"
             type="button"
             class="icon-btn"
             aria-label="إعادة ضبط زاوية الكاميرا للمرحلة الحالية"
-            title="إعادة ضبط الكاميرا"
+            title="إعادة ضبط الكاميرا (R)"
           >
-            إعادة ضبط الكاميرا
+            إعادة الكاميرا
           </button>
           <button
             id="btn-restart-top"
@@ -62,21 +80,66 @@
           <canvas id="rag-canvas" class="rag-canvas"></canvas>
 
           <div class="canvas-hud canvas-hud--top">
-            <div id="hud-phase-pill" class="hud-pill hud-pill--overview">
-              <span class="hud-dot" aria-hidden="true"></span>
-              <span id="hud-phase-text">نظرة عامة — الصندوق الأسود</span>
+            <div class="hud-top-group">
+              <div id="hud-phase-pill" class="hud-pill hud-pill--overview">
+                <span class="hud-dot" aria-hidden="true"></span>
+                <span id="hud-phase-text">نظرة عامة — خارج الصندوق</span>
+              </div>
+              <div id="hud-stage-badge" class="hud-pill hud-pill--stage">
+                المرحلة 1 من 6
+              </div>
             </div>
-            <div id="hud-stage-badge" class="hud-pill hud-pill--stage">
-              المرحلة 1 من 6
+
+            <div class="hud-top-actions">
+              <button
+                id="btn-mobile-expand"
+                type="button"
+                class="hud-action-btn mobile-only-btn"
+                aria-pressed="false"
+              >
+                تكبير المشهد
+              </button>
+              <button
+                id="btn-failure-drawer"
+                type="button"
+                class="hud-action-btn hud-action-btn--danger"
+                aria-expanded="false"
+              >
+                خريطة الأعطال
+              </button>
             </div>
+          </div>
+
+          <div id="scene-part-popover" class="scene-part-popover" role="dialog" aria-live="polite" hidden>
+            <div class="popover-header">
+              <strong id="popover-title"></strong>
+              <button id="btn-close-popover" type="button" class="popover-close" aria-label="إغلاق التلميح">
+                ×
+              </button>
+            </div>
+            <p id="popover-desc" class="popover-desc"></p>
+            <button id="btn-popover-jump" type="button" class="popover-jump-btn" hidden>
+              الانتقال إلى هذه المرحلة
+            </button>
+          </div>
+
+          <div id="failure-overlay-bar" class="failure-overlay-bar" hidden>
+            <div class="failure-overlay-head">
+              <strong>تشخيص الأعطال الشائعة: أين ينكسر نظام <bdi dir="ltr">RAG</bdi>؟</strong>
+              <button id="btn-close-failures" type="button" class="popover-close" aria-label="إغلاق خريطة الأعطال">
+                ×
+              </button>
+            </div>
+            <div id="failure-chips" class="failure-chips"></div>
+            <p id="failure-detail-text" class="failure-detail-text"></p>
           </div>
 
           <div class="canvas-hud canvas-hud--bottom">
             <div id="scene-hint" class="scene-hint">
-              اسحب لتدوير المشهد • مرّر للتقريب • اضغط التالي لفتح الصندوق والانتقال للمراحل
+              اسحب للتدوير • انقر على أي مجسم للتفاصيل • الأسهم أو ١-٦ للتنقل
             </div>
             <div id="stage-control-wrap" class="stage-control-wrap" hidden>
-              <button id="btn-stage-interactive" type="button" class="stage-interactive-btn"></button>
+              <div id="stage-control-buttons" class="stage-control-buttons"></div>
               <span id="stage-interactive-caption" class="stage-interactive-caption"></span>
             </div>
           </div>
@@ -90,12 +153,12 @@
           >
             <div class="webgl-error-card">
               <div class="webgl-error-icon" aria-hidden="true">!</div>
-              <h2>تعذّر تشغيل العرض ثلاثي الأبعاد (WebGL)</h2>
+              <h2>تعذّر تشغيل العرض ثلاثي الأبعاد <bdi dir="ltr">(WebGL)</bdi></h2>
               <p id="webgl-error-message">
                 لم يتمكّن المتصفح أو الجهاز من تهيئة سياق الرسوميات ثلاثية الأبعاد WebGL.
               </p>
               <p class="webgl-error-hint">
-                يمكنك متابعة قراءة الشرح المعماري الكامل لجميع المراحل الست عبر لوحة الشرح، أو تفعيل تسريع العتاد في المتصفح ثم إعادة المحاولة.
+                يمكنك متابعة قراءة الشرح المعماري والسيناريوهات التوضيحية لجميع المراحل الست عبر لوحة الشرح، أو تفعيل تسريع العتاد ثم إعادة المحاولة.
               </p>
               <button id="btn-retry-webgl" type="button" class="primary-btn">
                 إعادة محاولة تشغيل العرض ثلاثي الأبعاد
@@ -113,6 +176,11 @@
             <ol id="stepper-list" class="stepper-list"></ol>
           </nav>
 
+          <div class="scenario-bar" aria-label="اختيار السيناريو التوضيحي">
+            <span class="scenario-label">السيناريو التوضيحي:</span>
+            <div id="scenario-pills" class="scenario-pills" role="group" aria-label="السيناريوهات"></div>
+          </div>
+
           <div id="panel-scroll" class="panel-scroll" tabindex="0">
             <header class="stage-header">
               <div class="stage-meta-row">
@@ -123,57 +191,167 @@
               <p id="stage-subtitle" class="stage-subtitle"></p>
             </header>
 
-            <section class="card card--summary" aria-label="الملخص المفاهيمي">
-              <p id="stage-summary" class="stage-summary-text"></p>
-            </section>
+            <div class="panel-tabs" role="tablist" aria-label="أقسام الشرح">
+              <button
+                id="tab-btn-flow"
+                type="button"
+                role="tab"
+                class="tab-btn"
+                aria-selected="true"
+                aria-controls="tab-panel-flow"
+                data-tab="flow"
+              >
+                الشرح والتدفق
+              </button>
+              <button
+                id="tab-btn-design"
+                type="button"
+                role="tab"
+                class="tab-btn"
+                aria-selected="false"
+                aria-controls="tab-panel-design"
+                data-tab="design"
+              >
+                المفاهيم والمقايضات
+              </button>
+              <button
+                id="tab-btn-limits"
+                type="button"
+                role="tab"
+                class="tab-btn"
+                aria-selected="false"
+                aria-controls="tab-panel-limits"
+                data-tab="limits"
+              >
+                القيود والاختبار
+              </button>
+            </div>
 
-            <section class="card card--io" aria-label="تدفق المرحلة: المدخلات والعملية والمخرجات">
-              <h3 class="card-heading">تدفق المرحلة (I/O)</h3>
-              <dl class="io-grid">
-                <div class="io-item">
-                  <dt>المدخلات</dt>
-                  <dd id="stage-input"></dd>
-                </div>
-                <div class="io-item">
-                  <dt>العملية</dt>
-                  <dd id="stage-operation"></dd>
-                </div>
-                <div class="io-item">
-                  <dt>المخرجات</dt>
-                  <dd id="stage-output"></dd>
-                </div>
-              </dl>
-            </section>
+            <!-- Tab 1: Flow & Live Scenario -->
+            <div id="tab-panel-flow" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-flow">
+              <section class="card card--summary" aria-label="الملخص المفاهيمي">
+                <p id="stage-summary" class="stage-summary-text"></p>
+              </section>
 
-            <section class="card card--distinction" aria-label="المفاهيم الأساسية مقابل خيارات التنفيذ">
-              <h3 class="card-heading">متطلب أساسي مقابل خيار تنفيذ</h3>
-              <div class="distinction-columns">
-                <div class="distinction-col">
-                  <h4 class="sub-heading sub-heading--required">مفاهيم أساسية لازمة</h4>
-                  <ul id="stage-required-list" class="bullet-list"></ul>
+              <section class="card card--scenario" aria-label="تطبيق السيناريو المختار على هذه المرحلة">
+                <div class="scenario-card-head">
+                  <h3 class="card-heading">أثر السيناريو في هذه المرحلة</h3>
+                  <span id="scenario-status-badge" class="scenario-status-badge"></span>
                 </div>
-                <div class="distinction-col">
-                  <h4 class="sub-heading sub-heading--choice">خيارات تنفيذ شائعة</h4>
-                  <ul id="stage-choices-list" class="bullet-list"></ul>
+                <p id="scenario-stage-note" class="scenario-stage-note"></p>
+                <pre id="scenario-stage-sample" class="scenario-sample-box" dir="auto"></pre>
+              </section>
+
+              <section class="card card--io" aria-label="تدفق المرحلة: المدخلات والعملية والمخرجات">
+                <h3 class="card-heading">تدفق المرحلة <bdi dir="ltr">(I/O)</bdi></h3>
+                <dl class="io-grid">
+                  <div class="io-item">
+                    <dt>المدخلات</dt>
+                    <dd id="stage-input"></dd>
+                  </div>
+                  <div class="io-item">
+                    <dt>العملية</dt>
+                    <dd id="stage-operation"></dd>
+                  </div>
+                  <div class="io-item">
+                    <dt>المخرجات</dt>
+                    <dd id="stage-output"></dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section id="chunk-simulation-card" class="card simulation-card" aria-label="محاكاة أثر حجم المقطع" hidden>
+                <h3 class="card-heading">محاكاة حجم المقطع</h3>
+                <div id="chunk-mode-options" class="simulation-options" role="group" aria-label="اختيار حجم المقطع"></div>
+                <div class="metric-list" aria-live="polite">
+                  <div class="metric-row">
+                    <span>الدقة الموضعية</span>
+                    <div class="metric-track"><span id="metric-precision" class="metric-fill"></span></div>
+                    <strong id="metric-precision-value"></strong>
+                  </div>
+                  <div class="metric-row">
+                    <span>ترابط السياق</span>
+                    <div class="metric-track"><span id="metric-continuity" class="metric-fill metric-fill--teal"></span></div>
+                    <strong id="metric-continuity-value"></strong>
+                  </div>
+                  <div class="metric-row">
+                    <span>كلفة التخزين</span>
+                    <div class="metric-track"><span id="metric-storage" class="metric-fill metric-fill--amber"></span></div>
+                    <strong id="metric-storage-value"></strong>
+                  </div>
                 </div>
-              </div>
-            </section>
+                <p class="simulation-disclaimer">مقارنة تعليمية نوعية، وليست قياسًا تشغيليًا.</p>
+              </section>
 
-            <section class="card card--tradeoffs" aria-label="المقايضات التصميمية">
-              <h3 class="card-heading">المقايضات التصميمية</h3>
-              <ul id="stage-tradeoffs-list" class="bullet-list"></ul>
-            </section>
+              <section id="retrieval-simulation-card" class="card simulation-card" aria-label="محاكاة البحث المتجهي والهجين" hidden>
+                <div class="simulation-card-head">
+                  <h3 class="card-heading">مطابقة المعنى مقابل المعرّف الدقيق</h3>
+                  <button id="btn-hybrid-search" type="button" class="simulation-toggle" aria-pressed="false">
+                    تفعيل البحث الهجين
+                  </button>
+                </div>
+                <p id="retrieval-simulation-note" class="simulation-note"></p>
+                <pre class="scenario-sample-box" dir="ltr">HR-402</pre>
+              </section>
+            </div>
 
-            <section class="card card--limitations" aria-label="القيود وأنماط الفشل">
-              <h3 class="card-heading">القيود وأنماط الفشل واللايقين</h3>
-              <ul id="stage-limitations-list" class="bullet-list bullet-list--warning"></ul>
-            </section>
+            <!-- Tab 2: Design & Trade-offs -->
+            <div
+              id="tab-panel-design"
+              class="tab-panel"
+              role="tabpanel"
+              aria-labelledby="tab-btn-design"
+              hidden
+            >
+              <section class="card card--distinction" aria-label="المفاهيم الأساسية مقابل خيارات التنفيذ">
+                <h3 class="card-heading">متطلب أساسي مقابل خيار تنفيذ</h3>
+                <div class="distinction-columns">
+                  <div class="distinction-col">
+                    <h4 class="sub-heading sub-heading--required">مفاهيم أساسية لازمة</h4>
+                    <ul id="stage-required-list" class="bullet-list"></ul>
+                  </div>
+                  <div class="distinction-col">
+                    <h4 class="sub-heading sub-heading--choice">خيارات تنفيذ شائعة</h4>
+                    <ul id="stage-choices-list" class="bullet-list"></ul>
+                  </div>
+                </div>
+              </section>
 
-            <section class="card card--verification" aria-label="المنطق الهندسي وخلاصة التحقق">
-              <h3 class="card-heading">خلاصة التحقق والمنطق الهندسي</h3>
-              <p id="stage-rationale" class="verification-text"></p>
-              <p id="stage-uncertainty" class="uncertainty-note"></p>
-            </section>
+              <section class="card card--tradeoffs" aria-label="المقايضات التصميمية">
+                <h3 class="card-heading">المقايضات التصميمية</h3>
+                <ul id="stage-tradeoffs-list" class="bullet-list"></ul>
+              </section>
+            </div>
+
+            <!-- Tab 3: Limitations, Verification & Quiz -->
+            <div
+              id="tab-panel-limits"
+              class="tab-panel"
+              role="tabpanel"
+              aria-labelledby="tab-btn-limits"
+              hidden
+            >
+              <section class="card card--limitations" aria-label="القيود وأنماط الفشل">
+                <h3 class="card-heading">القيود وأنماط الفشل واللايقين</h3>
+                <ul id="stage-limitations-list" class="bullet-list bullet-list--warning"></ul>
+              </section>
+
+              <section class="card card--verification" aria-label="المنطق الهندسي وخلاصة التحقق">
+                <h3 class="card-heading">خلاصة التحقق والمنطق الهندسي</h3>
+                <p id="stage-rationale" class="verification-text"></p>
+                <p id="stage-uncertainty" class="uncertainty-note"></p>
+              </section>
+
+              <section class="card card--quiz" aria-label="تحقق سريع من الفهم">
+                <div class="quiz-head">
+                  <h3 class="card-heading">اختبر فهمك</h3>
+                  <span id="quiz-score-pill" class="quiz-score-pill">٠ / ٦</span>
+                </div>
+                <p id="quiz-question" class="quiz-question"></p>
+                <div id="quiz-options" class="quiz-options"></div>
+                <p id="quiz-feedback" class="quiz-feedback" hidden></p>
+              </section>
+            </div>
           </div>
 
           <footer class="walkthrough-footer" aria-label="أزرار التنقل بين المراحل">

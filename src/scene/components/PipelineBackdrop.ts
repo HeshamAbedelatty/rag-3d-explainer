@@ -16,8 +16,8 @@ export class PipelineBackdrop {
   constructor() {
     this.group.name = 'PipelineBackdrop';
 
-    // Subtle Architectural Floor Grid
-    const grid = new THREE.GridHelper(28, 28, 0x1e293b, 0x0f172a);
+    // Crisp light slate studio grid
+    const grid = new THREE.GridHelper(28, 28, 0xcbd5e1, 0xe2e8f0);
     grid.position.y = -0.5;
     this.group.add(grid);
 
@@ -27,7 +27,7 @@ export class PipelineBackdrop {
       new THREE.MeshBasicMaterial({
         color: 0x0d9488,
         transparent: true,
-        opacity: 0.1,
+        opacity: 0.08,
         side: THREE.DoubleSide
       })
     );
@@ -37,25 +37,26 @@ export class PipelineBackdrop {
 
     const indexingBorder = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(8.9, 0.04, 5.1)),
-      new THREE.LineBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.45 })
+      new THREE.LineBasicMaterial({ color: 0x0f766e, transparent: true, opacity: 0.55 })
     );
     indexingBorder.position.set(-3.2, -0.47, 0);
     this.group.add(indexingBorder);
 
     const indexingZoneLabel = createArabicLabelSprite('١. الفهرسة المسبقة (Offline)', {
-      bgColor: 'rgba(13, 60, 62, 0.88)',
-      borderColor: '#2dd4bf',
+      bgColor: 'rgba(240, 253, 250, 0.96)',
+      borderColor: '#0f766e',
+      textColor: '#0f766e',
       fontSize: 22,
       worldHeight: 0.34
     });
     indexingZoneLabel.position.set(-3.2, 3.72, -1.9);
     this.group.add(indexingZoneLabel);
 
-    // Architectural Boundary Plane between Offline Indexing & Online Query-Time
+    // Architectural Boundary Plane
     this.dividerMat = new THREE.MeshBasicMaterial({
-      color: 0x64748b,
+      color: 0x475569,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.12,
       side: THREE.DoubleSide
     });
     const dividerPlane = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.9), this.dividerMat);
@@ -64,21 +65,22 @@ export class PipelineBackdrop {
     this.group.add(dividerPlane);
 
     const dividerLabel = createArabicLabelSprite('فاصل معماري: الفهرسة ≠ وقت السؤال', {
-      bgColor: 'rgba(15, 23, 42, 0.92)',
-      borderColor: '#94a3b8',
+      bgColor: 'rgba(255, 255, 255, 0.96)',
+      borderColor: '#475569',
+      textColor: '#0f172a',
       fontSize: 19,
       worldHeight: 0.28
     });
     dividerLabel.position.set(1.52, 3.68, 0.4);
     this.group.add(dividerLabel);
 
-    // Zone 2 Base: Online Query-Time (x: +1.75 to +7.7)
+    // Zone 2 Base: Online Query-Time
     const queryPad = new THREE.Mesh(
       new THREE.PlaneGeometry(6.0, 5.1),
       new THREE.MeshBasicMaterial({
         color: 0xd97706,
         transparent: true,
-        opacity: 0.1,
+        opacity: 0.08,
         side: THREE.DoubleSide
       })
     );
@@ -88,14 +90,15 @@ export class PipelineBackdrop {
 
     const queryBorder = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(6.0, 0.04, 5.1)),
-      new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.45 })
+      new THREE.LineBasicMaterial({ color: 0xb45309, transparent: true, opacity: 0.55 })
     );
     queryBorder.position.set(4.75, -0.47, 0);
     this.group.add(queryBorder);
 
     const queryZoneLabel = createArabicLabelSprite('٢. وقت السؤال (Online Query & LLM)', {
-      bgColor: 'rgba(66, 36, 9, 0.88)',
-      borderColor: '#f59e0b',
+      bgColor: 'rgba(255, 251, 235, 0.96)',
+      borderColor: '#b45309',
+      textColor: '#92400e',
       fontSize: 22,
       worldHeight: 0.34
     });
@@ -103,10 +106,10 @@ export class PipelineBackdrop {
     this.group.add(queryZoneLabel);
 
     // Conduits connecting stages 2 -> 3 -> 4 -> 5 -> 6
-    this.addConduit([-5.0, 1.25, 0], [-3.95, 1.35, 0], 0x2dd4bf, 0.45, 0.0);
-    this.addConduit([-2.2, 1.35, 0], [-0.95, 1.35, 0], 0x38bdf8, 0.45, 0.25);
-    this.addConduit([0.85, 1.35, 0.2], [2.45, 1.35, 0.2], 0xf59e0b, 0.52, 0.5);
-    this.addConduit([4.05, 1.35, 0], [5.2, 1.35, 0], 0xa78bfa, 0.52, 0.75);
+    this.addConduit([-5.0, 1.25, 0], [-3.95, 1.35, 0], 0x0f766e, 0.45, 0.0);
+    this.addConduit([-2.2, 1.35, 0], [-0.95, 1.35, 0], 0x0284c7, 0.45, 0.25);
+    this.addConduit([0.85, 1.35, 0.2], [2.45, 1.35, 0.2], 0xd97706, 0.52, 0.5);
+    this.addConduit([4.05, 1.35, 0], [5.2, 1.35, 0], 0x6d28d9, 0.52, 0.75);
   }
 
   private addConduit(
@@ -124,17 +127,17 @@ export class PipelineBackdrop {
     ]);
 
     const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 20, 0.035, 8, false),
+      new THREE.TubeGeometry(curve, 20, 0.036, 8, false),
       new THREE.MeshBasicMaterial({
         color,
         transparent: true,
-        opacity: 0.45
+        opacity: 0.55
       })
     );
     this.group.add(tube);
 
     const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.085, 12, 12),
+      new THREE.SphereGeometry(0.09, 12, 12),
       new THREE.MeshBasicMaterial({ color })
     );
     this.group.add(orb);
@@ -149,8 +152,8 @@ export class PipelineBackdrop {
     }
 
     this.dividerMat.opacity = reducedMotion
-      ? 0.16
-      : 0.12 + 0.06 * Math.sin(elapsedSeconds * 1.8);
+      ? 0.12
+      : 0.09 + 0.05 * Math.sin(elapsedSeconds * 1.8);
 
     for (const conduit of this.conduits) {
       const t = reducedMotion

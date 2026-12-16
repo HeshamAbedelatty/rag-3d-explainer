@@ -3,6 +3,7 @@ import {
   RAG_STAGES,
   RagStage
 } from '../data/stages';
+import { ChunkSizeMode, ScenarioId } from '../data/learning';
 
 export interface InteractiveModesState {
   openBox: boolean;
@@ -16,6 +17,12 @@ export interface WalkthroughState {
   reducedMotion: boolean;
   interactiveModes: InteractiveModesState;
   cameraResetSeq: number;
+  scenarioId: ScenarioId;
+  chunkSizeMode: ChunkSizeMode;
+  hybridSearch: boolean;
+  overviewMode: boolean;
+  selectedFailureId: string | null;
+  quizAnswers: readonly (number | null)[];
 }
 
 export type WalkthroughListener = (state: Readonly<WalkthroughState>) => void;
@@ -36,7 +43,13 @@ export class WalkthroughStore {
       currentStageIndex: 0,
       reducedMotion: initialReducedMotion,
       interactiveModes: { ...DEFAULT_INTERACTIVE_MODES },
-      cameraResetSeq: 0
+      cameraResetSeq: 0,
+      scenarioId: 'success',
+      chunkSizeMode: 'balanced',
+      hybridSearch: false,
+      overviewMode: false,
+      selectedFailureId: null,
+      quizAnswers: Array(RAG_STAGES.length).fill(null)
     };
   }
 
@@ -62,12 +75,13 @@ export class WalkthroughStore {
 
   goToStage(index: number): boolean {
     const clamped = Math.max(0, Math.min(RAG_STAGES.length - 1, Math.trunc(index)));
-    if (clamped === this.state.currentStageIndex) {
+    if (clamped === this.state.currentStageIndex && !this.state.overviewMode) {
       return false;
     }
     this.state = {
       ...this.state,
-      currentStageIndex: clamped
+      currentStageIndex: clamped,
+      overviewMode: false
     };
     this.emit();
     return true;
@@ -92,7 +106,13 @@ export class WalkthroughStore {
       ...this.state,
       currentStageIndex: 0,
       interactiveModes: { ...DEFAULT_INTERACTIVE_MODES },
-      cameraResetSeq: this.state.cameraResetSeq + 1
+      cameraResetSeq: this.state.cameraResetSeq + 1,
+      scenarioId: 'success',
+      chunkSizeMode: 'balanced',
+      hybridSearch: false,
+      overviewMode: false,
+      selectedFailureId: null,
+      quizAnswers: Array(RAG_STAGES.length).fill(null)
     };
     this.emit();
   }
@@ -130,6 +150,47 @@ export class WalkthroughStore {
       ...this.state,
       cameraResetSeq: this.state.cameraResetSeq + 1
     };
+    this.emit();
+  }
+
+  setScenario(scenarioId: ScenarioId): void {
+    if (this.state.scenarioId === scenarioId) {
+      return;
+    }
+    this.state = { ...this.state, scenarioId };
+    this.emit();
+  }
+
+  setChunkSizeMode(chunkSizeMode: ChunkSizeMode): void {
+    this.state = { ...this.state, chunkSizeMode };
+    this.emit();
+  }
+
+  setHybridSearch(hybridSearch: boolean): void {
+    this.state = { ...this.state, hybridSearch };
+    this.emit();
+  }
+
+  setOverviewMode(overviewMode: boolean): void {
+    if (this.state.overviewMode === overviewMode) {
+      return;
+    }
+    this.state = { ...this.state, overviewMode };
+    this.emit();
+  }
+
+  setSelectedFailure(selectedFailureId: string | null): void {
+    this.state = { ...this.state, selectedFailureId };
+    this.emit();
+  }
+
+  recordQuizAnswer(stageIndex: number, answerIndex: number): void {
+    if (stageIndex < 0 || stageIndex >= RAG_STAGES.length) {
+      return;
+    }
+    const quizAnswers = [...this.state.quizAnswers];
+    quizAnswers[stageIndex] = answerIndex;
+    this.state = { ...this.state, quizAnswers };
     this.emit();
   }
 

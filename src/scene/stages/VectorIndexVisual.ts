@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { createArabicLabelSprite } from '../utils/textSprite';
 
+function tagPartRecursive(obj: THREE.Object3D, partId: string): void {
+  obj.userData.partId = partId;
+  obj.traverse((child) => {
+    child.userData.partId = partId;
+  });
+}
+
 export class VectorIndexVisual {
   readonly group = new THREE.Group();
 
@@ -16,7 +23,8 @@ export class VectorIndexVisual {
     this.group.position.set(0.0, 0, 0);
 
     this.stageLabel = createArabicLabelSprite('٤. التخزين والفهرسة', {
-      borderColor: '#2dd4bf',
+      borderColor: '#0f766e',
+      textColor: '#0f766e',
       fontSize: 26,
       worldHeight: 0.35
     });
@@ -28,36 +36,21 @@ export class VectorIndexVisual {
       const y = 0.55 + i * 0.48;
       const z = 0.65;
 
-      // Vector segment
       const vecSeg = new THREE.Mesh(
         new THREE.BoxGeometry(0.28, 0.22, 0.28),
-        new THREE.MeshStandardMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.6
-        })
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3 })
       );
       vecSeg.position.set(-0.34, y, z);
 
-      // Original Text segment
       const textSeg = new THREE.Mesh(
         new THREE.BoxGeometry(0.46, 0.22, 0.28),
-        new THREE.MeshStandardMaterial({
-          color: 0x2dd4bf,
-          emissive: 0x0f766e,
-          emissiveIntensity: 0.45
-        })
+        new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.3 })
       );
       textSeg.position.set(0.06, y, z);
 
-      // Metadata segment
       const metaSeg = new THREE.Mesh(
         new THREE.BoxGeometry(0.22, 0.22, 0.28),
-        new THREE.MeshStandardMaterial({
-          color: 0xf59e0b,
-          emissive: 0xb45309,
-          emissiveIntensity: 0.55
-        })
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3 })
       );
       metaSeg.position.set(0.43, y, z);
 
@@ -66,19 +59,19 @@ export class VectorIndexVisual {
     }
 
     const capsuleLabel = createArabicLabelSprite('سجل محفوظ: متجه + نص المقطع + بيانات وصفية', {
-      bgColor: 'rgba(11, 24, 41, 0.92)',
-      borderColor: '#38bdf8',
+      borderColor: '#0284c7',
       fontSize: 19,
-      worldHeight: 0.28
+      worldHeight: 0.27
     });
     capsuleLabel.position.set(0.05, 0.14, 0.85);
     this.capsulesGroup.add(capsuleLabel);
+    tagPartRecursive(this.capsulesGroup, 'capsules');
     this.group.add(this.capsulesGroup);
 
-    // 2. Multi-Layer HNSW / ANN Index Graph (z = -0.55)
+    // 2. Multi-Layer HNSW / ANN Index Graph
     const layerHeights = [2.25, 1.48, 0.72];
     const layerNodeCounts = [3, 5, 8];
-    const layerColors = [0xa78bfa, 0x38bdf8, 0x2dd4bf];
+    const layerColors = [0x6d28d9, 0x0284c7, 0x0f766e];
     const prevLayerNodes: THREE.Vector3[][] = [];
 
     layerHeights.forEach((y, lIdx) => {
@@ -96,7 +89,7 @@ export class VectorIndexVisual {
 
       const border = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.BoxGeometry(1.55, 0.02, 1.05)),
-        new THREE.LineBasicMaterial({ color: layerColors[lIdx], transparent: true, opacity: 0.5 })
+        new THREE.LineBasicMaterial({ color: layerColors[lIdx], transparent: true, opacity: 0.6 })
       );
       border.position.set(0, y, -0.62);
       this.annLayersGroup.add(border);
@@ -111,11 +104,10 @@ export class VectorIndexVisual {
         coords.push(pos);
 
         const node = new THREE.Mesh(
-          new THREE.SphereGeometry(0.065, 14, 14),
+          new THREE.SphereGeometry(0.068, 14, 14),
           new THREE.MeshStandardMaterial({
             color: layerColors[lIdx],
-            emissive: layerColors[lIdx],
-            emissiveIntensity: 0.85
+            roughness: 0.25
           })
         );
         node.position.copy(pos);
@@ -125,19 +117,17 @@ export class VectorIndexVisual {
         }
       }
 
-      // Intra-layer graph edges
       for (let i = 0; i < coords.length; i++) {
         const next = coords[(i + 1) % coords.length];
         const edgeGeo = new THREE.BufferGeometry().setFromPoints([coords[i], next]);
         this.annLayersGroup.add(
           new THREE.Line(
             edgeGeo,
-            new THREE.LineBasicMaterial({ color: layerColors[lIdx], transparent: true, opacity: 0.45 })
+            new THREE.LineBasicMaterial({ color: layerColors[lIdx], transparent: true, opacity: 0.55 })
           )
         );
       }
 
-      // Inter-layer vertical links to upper layer
       if (lIdx > 0) {
         const upper = prevLayerNodes[lIdx - 1];
         upper.forEach((uPos, uIdx) => {
@@ -146,7 +136,7 @@ export class VectorIndexVisual {
           this.annLayersGroup.add(
             new THREE.Line(
               vGeo,
-              new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.45 })
+              new THREE.LineBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.55 })
             )
           );
         });
@@ -156,13 +146,14 @@ export class VectorIndexVisual {
     });
 
     const annLabel = createArabicLabelSprite('فهرس هرمي (HNSW / ANN) لتسريع البحث', {
-      bgColor: 'rgba(26, 19, 46, 0.92)',
-      borderColor: '#a78bfa',
+      borderColor: '#6d28d9',
+      textColor: '#5b21b6',
       fontSize: 19,
-      worldHeight: 0.28
+      worldHeight: 0.27
     });
     annLabel.position.set(0, 2.68, -0.62);
     this.annLayersGroup.add(annLabel);
+    tagPartRecursive(this.annLayersGroup, 'ann-index');
     this.group.add(this.annLayersGroup);
   }
 
@@ -172,17 +163,17 @@ export class VectorIndexVisual {
     highlightCapsulesMode: boolean,
     reducedMotion: boolean
   ): void {
-    this.stageLabel.material.opacity = isFocused ? 1.0 : 0.35;
+    this.stageLabel.material.opacity = isFocused ? 1.0 : 0.32;
     this.stageLabel.position.y = isFocused ? 3.08 : 2.9;
-    // Toggle emphasis between ANN graph layers and paired storage capsules
+
     this.annPlanes.forEach((plane) => {
       const mat = plane.material as THREE.MeshBasicMaterial;
-      mat.opacity = highlightCapsulesMode ? 0.06 : 0.22;
+      mat.opacity = highlightCapsulesMode ? 0.05 : 0.2;
     });
 
     this.capsuleMeshes.forEach((mesh) => {
-      const mat = mesh.material as THREE.MeshStandardMaterial;
-      mat.emissiveIntensity = highlightCapsulesMode ? 1.05 : 0.45;
+      const scale = highlightCapsulesMode ? 1.08 : 0.96;
+      mesh.scale.setScalar(scale);
     });
 
     if (!reducedMotion && isFocused) {

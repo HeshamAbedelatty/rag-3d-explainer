@@ -94,4 +94,34 @@ describe('WalkthroughStore navigation and state transitions', () => {
     store.triggerCameraReset();
     expect(store.getState().cameraResetSeq).toBe(seqBefore + 1);
   });
+
+  it('coordinates learning controls and exits overview when a stage is selected', () => {
+    const store = new WalkthroughStore();
+    store.setScenario('outdated');
+    store.setChunkSizeMode('large');
+    store.setHybridSearch(true);
+    store.setSelectedFailure('retrieval-noise');
+    store.recordQuizAnswer(4, 1);
+    store.setOverviewMode(true);
+
+    expect(store.goToStage(0)).toBe(true);
+    expect(store.getState()).toMatchObject({
+      scenarioId: 'outdated',
+      chunkSizeMode: 'large',
+      hybridSearch: true,
+      selectedFailureId: 'retrieval-noise',
+      overviewMode: false
+    });
+    expect(store.getState().quizAnswers[4]).toBe(1);
+
+    store.restart();
+    expect(store.getState()).toMatchObject({
+      scenarioId: 'success',
+      chunkSizeMode: 'balanced',
+      hybridSearch: false,
+      selectedFailureId: null,
+      overviewMode: false
+    });
+    expect(store.getState().quizAnswers.every((answer) => answer === null)).toBe(true);
+  });
 });

@@ -7,6 +7,7 @@ export interface LabelSpriteOptions {
   bgColor?: string;
   borderColor?: string;
   textColor?: string;
+  subTextColor?: string;
   fontSize?: number;
   paddingX?: number;
   paddingY?: number;
@@ -40,9 +41,10 @@ export function createArabicLabelSprite(
   options: LabelSpriteOptions = {}
 ): THREE.Sprite {
   const {
-    bgColor = 'rgba(10, 17, 32, 0.9)',
-    borderColor = 'rgba(56, 189, 248, 0.65)',
-    textColor = '#f1f5f9',
+    bgColor = 'rgba(255, 255, 255, 0.95)',
+    borderColor = '#0284c7',
+    textColor = '#0f172a',
+    subTextColor = '#475569',
     fontSize = 30,
     paddingX = 24,
     paddingY = 14,
@@ -82,7 +84,7 @@ export function createArabicLabelSprite(
   drawRoundedRect(ctx, 3, 3, canvas.width - 6, canvas.height - 6, 16);
   ctx.fillStyle = bgColor;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3.5;
   ctx.strokeStyle = borderColor;
   ctx.stroke();
 
@@ -90,8 +92,8 @@ export function createArabicLabelSprite(
   ctx.font = `700 ${fontSize}px ${ARABIC_FONT}`;
   if (subText) {
     ctx.fillText(text, canvas.width / 2, paddingY + fontSize * 0.65);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = `500 ${subFontSize}px ${ARABIC_FONT}`;
+    ctx.fillStyle = subTextColor;
+    ctx.font = `600 ${subFontSize}px ${ARABIC_FONT}`;
     ctx.fillText(subText, canvas.width / 2, canvas.height - paddingY - subFontSize * 0.55);
   } else {
     ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
@@ -117,8 +119,8 @@ export function createArabicLabelSprite(
 export function createCardCanvasTexture(
   title: string,
   lines: string[],
-  accentHex = '#38bdf8',
-  bgHex = '#0f172a'
+  accentHex = '#0284c7',
+  bgHex = '#ffffff'
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -130,22 +132,22 @@ export function createCardCanvasTexture(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+    ctx.lineWidth = 10;
+    ctx.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
 
     ctx.fillStyle = accentHex;
-    ctx.fillRect(8, 8, canvas.width - 16, 72);
+    ctx.fillRect(6, 6, canvas.width - 12, 74);
 
-    ctx.fillStyle = '#04101d';
+    ctx.fillStyle = '#ffffff';
     ctx.font = `700 30px ${ARABIC_FONT}`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText(title, canvas.width - 28, 44);
+    ctx.fillText(title, canvas.width - 26, 44);
 
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = `500 24px ${ARABIC_FONT}`;
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `600 24px ${ARABIC_FONT}`;
     lines.forEach((line, idx) => {
-      ctx.fillText(line, canvas.width - 28, 126 + idx * 52);
+      ctx.fillText(line, canvas.width - 26, 128 + idx * 54);
     });
   }
 

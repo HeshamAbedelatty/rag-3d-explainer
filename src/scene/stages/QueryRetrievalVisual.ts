@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { createArabicLabelSprite, createCardCanvasTexture } from '../utils/textSprite';
 
+function tagPartRecursive(obj: THREE.Object3D, partId: string): void {
+  obj.userData.partId = partId;
+  obj.traverse((child) => {
+    child.userData.partId = partId;
+  });
+}
+
 export class QueryRetrievalVisual {
   readonly group = new THREE.Group();
 
@@ -8,30 +15,32 @@ export class QueryRetrievalVisual {
   private readonly queryEncoder: THREE.Mesh;
   private readonly queryVectorOrb: THREE.Mesh;
   private readonly probeBeamsGroup = new THREE.Group();
+  private readonly hybridBeamsGroup = new THREE.Group();
   private readonly topKBlocks: THREE.Mesh[] = [];
   private readonly extraKBlocks: THREE.Mesh[] = [];
   private readonly rerankerRing: THREE.Mesh;
-  private readonly modeBadgeTop3: THREE.Sprite;
-  private readonly modeBadgeTop6: THREE.Sprite;
+  private readonly modeBadge: THREE.Sprite;
+  private readonly hybridBadge: THREE.Sprite;
+  private readonly failureHalo: THREE.Mesh;
 
   constructor() {
     this.group.name = 'QueryRetrievalVisual';
     this.group.position.set(3.15, 0, 0);
 
     this.stageLabel = createArabicLabelSprite('٥. الاستعلام والاسترجاع', {
-      borderColor: '#f59e0b',
+      borderColor: '#b45309',
+      textColor: '#92400e',
       fontSize: 26,
       worldHeight: 0.35
     });
     this.stageLabel.position.set(0, 3.0, 0);
     this.group.add(this.stageLabel);
 
-    // User Query Card entering at front
     const queryTex = createCardCanvasTexture(
       'سؤال المستخدم (Query)',
-      ['ما شروط استحقاق', 'الإجازة السنوية؟', 'القسم: الموارد البشرية'],
-      '#f59e0b',
-      '#1e1406'
+      ['كم يومًا أستحق من', 'الإجازة السنوية؟', 'نموذج: HR-402'],
+      '#d97706',
+      '#ffffff'
     );
     const queryCard = new THREE.Mesh(
       new THREE.BoxGeometry(0.92, 0.72, 0.06),
@@ -39,65 +48,60 @@ export class QueryRetrievalVisual {
     );
     queryCard.position.set(-0.38, 1.85, 1.55);
     queryCard.rotation.y = -0.22;
+    tagPartRecursive(queryCard, 'query-encoder');
     this.group.add(queryCard);
 
-    // Same-Model Query Encoder (matches Stage 3 cyan octahedron to show shared vector space!)
     this.queryEncoder = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.36, 0),
       new THREE.MeshStandardMaterial({
-        color: 0x0ea5e9,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 0.85,
+        color: 0x0284c7,
         wireframe: true
       })
     );
     this.queryEncoder.position.set(-0.38, 1.05, 0.72);
+    tagPartRecursive(this.queryEncoder, 'query-encoder');
     this.group.add(this.queryEncoder);
 
     const encoderBadge = createArabicLabelSprite('نفس نموذج التضمين', {
-      bgColor: 'rgba(8, 22, 42, 0.92)',
-      borderColor: '#38bdf8',
+      borderColor: '#0284c7',
       fontSize: 18,
       worldHeight: 0.24
     });
     encoderBadge.position.set(-0.38, 0.48, 0.82);
     this.group.add(encoderBadge);
 
-    // Query Vector Orb
     this.queryVectorOrb = new THREE.Mesh(
       new THREE.SphereGeometry(0.14, 18, 18),
       new THREE.MeshStandardMaterial({
-        color: 0xf59e0b,
-        emissive: 0xf59e0b,
-        emissiveIntensity: 1.2
+        color: 0xd97706,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.35
       })
     );
     this.queryVectorOrb.position.set(-0.68, 1.35, 0);
     this.group.add(this.queryVectorOrb);
 
-    // Metadata Filter Gate (sits between Query Vector and Vector Index)
     const filterGate = new THREE.Mesh(
-      new THREE.TorusGeometry(0.46, 0.04, 12, 32),
+      new THREE.TorusGeometry(0.46, 0.045, 12, 32),
       new THREE.MeshStandardMaterial({
-        color: 0xfbbf24,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.65
+        color: 0xb45309,
+        roughness: 0.3
       })
     );
     filterGate.position.set(-1.24, 1.35, 0);
     filterGate.rotation.y = Math.PI / 2;
+    tagPartRecursive(filterGate, 'metadata-filter');
     this.group.add(filterGate);
 
     const filterLabel = createArabicLabelSprite('مرشّح البيانات الوصفية', {
-      bgColor: 'rgba(54, 30, 8, 0.92)',
-      borderColor: '#fbbf24',
+      borderColor: '#b45309',
       fontSize: 18,
       worldHeight: 0.24
     });
     filterLabel.position.set(-1.24, 0.66, 0.35);
     this.group.add(filterLabel);
 
-    // Similarity Search Probe Beams reaching back into Vector Index
+    // Dense Vector Search Probe Rays
     const targetOffsets = [-0.45, 0.0, 0.45, -0.7, 0.75];
     targetOffsets.forEach((dy, idx) => {
       const geo = new THREE.BufferGeometry().setFromPoints([
@@ -107,40 +111,49 @@ export class QueryRetrievalVisual {
       const line = new THREE.Line(
         geo,
         new THREE.LineBasicMaterial({
-          color: idx < 3 ? 0xfbbf24 : 0xf97316,
+          color: idx < 3 ? 0xd97706 : 0xea580c,
           transparent: true,
-          opacity: idx < 3 ? 0.75 : 0.35
+          opacity: idx < 3 ? 0.85 : 0.45
         })
       );
       this.probeBeamsGroup.add(line);
     });
     this.group.add(this.probeBeamsGroup);
 
-    // Top-K Core Candidates (K=3)
+    // Hybrid BM25 Exact Keyword Rays (shown when searchMode === 'hybrid')
+    [-0.18, 0.22].forEach((dy) => {
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-0.68, 1.48, 0.2),
+        new THREE.Vector3(-2.6, 1.48 + dy, 0.65)
+      ]);
+      this.hybridBeamsGroup.add(
+        new THREE.Line(
+          geo,
+          new THREE.LineBasicMaterial({ color: 0x0f766e, transparent: true, opacity: 0.9 })
+        )
+      );
+    });
+    this.hybridBeamsGroup.visible = false;
+    this.group.add(this.hybridBeamsGroup);
+
     for (let i = 0; i < 3; i++) {
       const block = new THREE.Mesh(
         new THREE.BoxGeometry(0.45, 0.22, 0.45),
-        new THREE.MeshStandardMaterial({
-          color: 0xfbbf24,
-          emissive: 0xd97706,
-          emissiveIntensity: 0.65
-        })
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3 })
       );
       block.position.set(0.32, 1.85 - i * 0.45, -0.15);
+      tagPartRecursive(block, 'reranker');
       this.group.add(block);
       this.topKBlocks.push(block);
     }
 
-    // Extra K=6 marginal/noisy candidates
     for (let i = 0; i < 3; i++) {
       const extra = new THREE.Mesh(
         new THREE.BoxGeometry(0.42, 0.18, 0.42),
         new THREE.MeshStandardMaterial({
-          color: 0x9a3412,
-          emissive: 0x7c2d12,
-          emissiveIntensity: 0.35,
+          color: 0xb91c1c,
           transparent: true,
-          opacity: 0.8
+          opacity: 0.82
         })
       );
       extra.position.set(0.32, 0.55 - i * 0.26, -0.55);
@@ -149,62 +162,85 @@ export class QueryRetrievalVisual {
       this.extraKBlocks.push(extra);
     }
 
-    // Reranker Precision Gate
     this.rerankerRing = new THREE.Mesh(
       new THREE.CylinderGeometry(0.42, 0.42, 0.14, 6),
       new THREE.MeshStandardMaterial({
-        color: 0xa78bfa,
-        emissive: 0x7c3aed,
-        emissiveIntensity: 0.65,
+        color: 0x6d28d9,
         wireframe: true
       })
     );
     this.rerankerRing.position.set(0.95, 1.35, 0);
     this.rerankerRing.rotation.z = Math.PI / 2;
+    tagPartRecursive(this.rerankerRing, 'reranker');
     this.group.add(this.rerankerRing);
 
     const rerankLabel = createArabicLabelSprite('إعادة الترتيب (Reranker)', {
-      bgColor: 'rgba(31, 20, 56, 0.92)',
-      borderColor: '#a78bfa',
+      borderColor: '#6d28d9',
+      textColor: '#5b21b6',
       fontSize: 18,
-      worldHeight: 0.25
+      worldHeight: 0.24
     });
     rerankLabel.position.set(0.95, 0.72, 0.35);
     this.group.add(rerankLabel);
 
-    this.modeBadgeTop3 = createArabicLabelSprite('Top-K = 3 (تركيز عالٍ وضوضاء أقل)', {
-      bgColor: 'rgba(54, 30, 8, 0.92)',
-      borderColor: '#fbbf24',
+    this.modeBadge = createArabicLabelSprite('Top-K = 6 (مقاطع هامشية إضافية)', {
+      borderColor: '#b91c1c',
+      textColor: '#991b1b',
       fontSize: 18,
-      worldHeight: 0.25
+      worldHeight: 0.24
     });
-    this.modeBadgeTop3.position.set(0.25, 0.15, 0.55);
-    this.group.add(this.modeBadgeTop3);
+    this.modeBadge.position.set(0.25, 0.14, 0.55);
+    this.modeBadge.visible = false;
+    this.group.add(this.modeBadge);
 
-    this.modeBadgeTop6 = createArabicLabelSprite('Top-K = 6 (مقاطع هامشية إضافية تزيد الضوضاء)', {
-      bgColor: 'rgba(67, 20, 7, 0.94)',
-      borderColor: '#fb923c',
+    this.hybridBadge = createArabicLabelSprite('بحث هجين (متجهات + BM25 للمعرفات)', {
+      borderColor: '#0f766e',
+      textColor: '#0f766e',
       fontSize: 18,
-      worldHeight: 0.25
+      worldHeight: 0.24
     });
-    this.modeBadgeTop6.position.set(0.25, 0.15, 0.55);
-    this.modeBadgeTop6.visible = false;
-    this.group.add(this.modeBadgeTop6);
+    this.hybridBadge.position.set(-0.4, 2.35, 0.15);
+    this.hybridBadge.visible = false;
+    this.group.add(this.hybridBadge);
+
+    this.failureHalo = new THREE.Mesh(
+      new THREE.RingGeometry(1.15, 1.32, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xdc2626,
+        transparent: true,
+        opacity: 0.75,
+        side: THREE.DoubleSide
+      })
+    );
+    this.failureHalo.rotation.x = -Math.PI / 2;
+    this.failureHalo.position.set(0, -0.42, 0);
+    this.failureHalo.visible = false;
+    this.group.add(this.failureHalo);
   }
 
   update(
     elapsedSeconds: number,
     isFocused: boolean,
     expandedTopKMode: boolean,
-    reducedMotion: boolean
+    hybridMode: boolean,
+    reducedMotion: boolean,
+    hasFailureAlert = false
   ): void {
-    this.stageLabel.material.opacity = isFocused ? 1.0 : 0.35;
+    this.stageLabel.material.opacity = isFocused ? 1.0 : 0.32;
     this.stageLabel.position.y = isFocused ? 3.08 : 2.9;
+
     this.extraKBlocks.forEach((b) => {
       b.visible = expandedTopKMode;
     });
-    this.modeBadgeTop3.visible = !expandedTopKMode;
-    this.modeBadgeTop6.visible = expandedTopKMode;
+    this.modeBadge.visible = expandedTopKMode;
+    this.hybridBeamsGroup.visible = hybridMode;
+    this.hybridBadge.visible = hybridMode;
+
+    this.failureHalo.visible = hasFailureAlert;
+    if (hasFailureAlert && !reducedMotion) {
+      const s = 1 + 0.08 * Math.sin(elapsedSeconds * 4);
+      this.failureHalo.scale.set(s, s, 1);
+    }
 
     if (!reducedMotion) {
       this.queryEncoder.rotation.y = elapsedSeconds * (isFocused ? 1.1 : 0.45);

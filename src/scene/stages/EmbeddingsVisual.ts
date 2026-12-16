@@ -7,19 +7,28 @@ interface ClusterNode {
   phase: number;
 }
 
+function tagPartRecursive(obj: THREE.Object3D, partId: string): void {
+  obj.userData.partId = partId;
+  obj.traverse((child) => {
+    child.userData.partId = partId;
+  });
+}
+
 export class EmbeddingsVisual {
   readonly group = new THREE.Group();
   private readonly stageLabel: THREE.Sprite;
   private readonly encoderOuter: THREE.Mesh;
   private readonly encoderInner: THREE.Mesh;
   private readonly clusterNodes: ClusterNode[] = [];
+  private readonly failureHalo: THREE.Mesh;
 
   constructor() {
     this.group.name = 'EmbeddingsVisual';
     this.group.position.set(-3.1, 0, 0);
 
     this.stageLabel = createArabicLabelSprite('٣. التضمينات الدلالية', {
-      borderColor: '#38bdf8',
+      borderColor: '#0284c7',
+      textColor: '#0369a1',
       fontSize: 26,
       worldHeight: 0.35
     });
@@ -30,49 +39,48 @@ export class EmbeddingsVisual {
     this.encoderOuter = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.56, 0),
       new THREE.MeshStandardMaterial({
-        color: 0x0ea5e9,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.45,
+        color: 0x0284c7,
         wireframe: true
       })
     );
     this.encoderOuter.position.set(-0.72, 1.4, 0);
+    tagPartRecursive(this.encoderOuter, 'encoder');
     this.group.add(this.encoderOuter);
 
     this.encoderInner = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.32, 0),
       new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 0.85,
-        roughness: 0.2,
-        metalness: 0.5
+        color: 0x0ea5e9,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.3,
+        roughness: 0.25,
+        metalness: 0.3
       })
     );
     this.encoderInner.position.set(-0.72, 1.4, 0);
+    tagPartRecursive(this.encoderInner, 'encoder');
     this.group.add(this.encoderInner);
 
     const encoderLabel = createArabicLabelSprite('مشفّر التضمين (Encoder)', {
-      bgColor: 'rgba(8, 22, 42, 0.9)',
-      borderColor: '#38bdf8',
+      borderColor: '#0284c7',
       fontSize: 20,
-      worldHeight: 0.28
+      worldHeight: 0.27
     });
     encoderLabel.position.set(-0.72, 0.5, 0.5);
     this.group.add(encoderLabel);
 
-    // 3D Vector Space Coordinate Cube (centered at x = +0.42, y = 1.45, z = 0)
+    // 3D Vector Space Coordinate Cube
     const spaceOrigin = new THREE.Vector3(0.42, 1.45, 0);
+    const spaceGroup = new THREE.Group();
     const spaceFrame = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1.7, 1.7, 1.7)),
-      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28 })
+      new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.4 })
     );
     spaceFrame.position.copy(spaceOrigin);
-    this.group.add(spaceFrame);
+    spaceGroup.add(spaceFrame);
 
-    // Coordinate Axes X/Y/Z
     const axesLen = 0.78;
-    const axisColors = [0x38bdf8, 0x2dd4bf, 0x818cf8];
+    const axisColors = [0x0284c7, 0x0f766e, 0x6d28d9];
     const axisDirs = [
       new THREE.Vector3(1, 0, 0),
       new THREE.Vector3(0, 1, 0),
@@ -83,18 +91,17 @@ export class EmbeddingsVisual {
         spaceOrigin.clone().addScaledVector(dir, -axesLen),
         spaceOrigin.clone().addScaledVector(dir, axesLen)
       ]);
-      this.group.add(
+      spaceGroup.add(
         new THREE.Line(
           geo,
-          new THREE.LineBasicMaterial({ color: axisColors[idx], transparent: true, opacity: 0.45 })
+          new THREE.LineBasicMaterial({ color: axisColors[idx], transparent: true, opacity: 0.55 })
         )
       );
     });
 
-    // Semantic Clusters inside Vector Space
     const clusters = [
       {
-        color: 0x2dd4bf,
+        color: 0x0f766e,
         center: new THREE.Vector3(0.88, 1.92, 0.35),
         offsets: [
           [0, 0, 0],
@@ -103,7 +110,7 @@ export class EmbeddingsVisual {
         ]
       },
       {
-        color: 0x38bdf8,
+        color: 0x0284c7,
         center: new THREE.Vector3(0.05, 1.88, -0.35),
         offsets: [
           [0, 0, 0],
@@ -112,7 +119,7 @@ export class EmbeddingsVisual {
         ]
       },
       {
-        color: 0xa78bfa,
+        color: 0x6d28d9,
         center: new THREE.Vector3(0.58, 0.92, -0.2),
         offsets: [
           [0, 0, 0],
@@ -126,22 +133,20 @@ export class EmbeddingsVisual {
       cluster.offsets.forEach((offset, pIdx) => {
         const pos = cluster.center.clone().add(new THREE.Vector3(...offset));
         const sphere = new THREE.Mesh(
-          new THREE.SphereGeometry(0.075, 16, 16),
+          new THREE.SphereGeometry(0.082, 16, 16),
           new THREE.MeshStandardMaterial({
             color: cluster.color,
-            emissive: cluster.color,
-            emissiveIntensity: 0.9
+            roughness: 0.25
           })
         );
         sphere.position.copy(pos);
-        this.group.add(sphere);
+        spaceGroup.add(sphere);
 
-        // Vector arrow line from space origin to semantic coordinate
         const rayGeo = new THREE.BufferGeometry().setFromPoints([spaceOrigin, pos]);
-        this.group.add(
+        spaceGroup.add(
           new THREE.Line(
             rayGeo,
-            new THREE.LineBasicMaterial({ color: cluster.color, transparent: true, opacity: 0.42 })
+            new THREE.LineBasicMaterial({ color: cluster.color, transparent: true, opacity: 0.5 })
           )
         );
 
@@ -153,19 +158,47 @@ export class EmbeddingsVisual {
       });
     });
 
+    tagPartRecursive(spaceGroup, 'vector-space');
+    this.group.add(spaceGroup);
+
     const spaceLabel = createArabicLabelSprite('فضاء دلالي مشترك (تقارب المعاني)', {
-      bgColor: 'rgba(10, 20, 38, 0.92)',
-      borderColor: '#2dd4bf',
+      borderColor: '#0f766e',
       fontSize: 20,
-      worldHeight: 0.28
+      worldHeight: 0.27
     });
     spaceLabel.position.set(0.45, 0.26, 0.68);
     this.group.add(spaceLabel);
+
+    this.failureHalo = new THREE.Mesh(
+      new THREE.RingGeometry(1.15, 1.32, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xdc2626,
+        transparent: true,
+        opacity: 0.75,
+        side: THREE.DoubleSide
+      })
+    );
+    this.failureHalo.rotation.x = -Math.PI / 2;
+    this.failureHalo.position.set(0, -0.42, 0);
+    this.failureHalo.visible = false;
+    this.group.add(this.failureHalo);
   }
 
-  update(elapsedSeconds: number, isFocused: boolean, reducedMotion: boolean): void {
-    this.stageLabel.material.opacity = isFocused ? 1.0 : 0.35;
+  update(
+    elapsedSeconds: number,
+    isFocused: boolean,
+    reducedMotion: boolean,
+    hasFailureAlert = false
+  ): void {
+    this.stageLabel.material.opacity = isFocused ? 1.0 : 0.32;
     this.stageLabel.position.y = isFocused ? 3.08 : 2.9;
+
+    this.failureHalo.visible = hasFailureAlert;
+    if (hasFailureAlert && !reducedMotion) {
+      const s = 1 + 0.08 * Math.sin(elapsedSeconds * 4);
+      this.failureHalo.scale.set(s, s, 1);
+    }
+
     if (reducedMotion) {
       return;
     }

@@ -21,7 +21,8 @@ function bootstrap(): void {
 
   sceneController = new RagSceneController(canvas, viewport, store, {
     onRenderError: (message) => ui.showWebGLError(message),
-    onRenderRecovered: () => ui.hideWebGLError()
+    onRenderRecovered: () => ui.hideWebGLError(),
+    onObjectSelect: (partId) => ui.showObjectDetails(partId)
   });
 
   window.addEventListener('beforeunload', () => {

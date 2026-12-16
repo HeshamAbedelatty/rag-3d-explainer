@@ -13,6 +13,7 @@ import { VectorIndexVisual } from './stages/VectorIndexVisual';
 export interface SceneControllerCallbacks {
   onRenderError: (message: string) => void;
   onRenderRecovered: () => void;
+  onObjectSelect: (partId: string) => void;
 }
 
 export class RagSceneController {
@@ -43,6 +44,17 @@ export class RagSceneController {
   private isCameraTransitioning = false;
   private lastStageIndex = -1;
   private lastCameraResetSeq = -1;
+  private lastOverviewMode = false;
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly pointerNdc = new THREE.Vector2();
+  private pointerDown: THREE.Vector2 | null = null;
+  private hoveredPartId: string | null = null;
+  private selectedPartId: string | null = null;
+  private readonly highlightedMaterials: Array<{
+    material: THREE.MeshStandardMaterial;
+    emissive: THREE.Color;
+    intensity: number;
+  }> = [];
   private startTimestamp = performance.now();
   private disposed = false;
 
@@ -72,6 +84,10 @@ export class RagSceneController {
 
     this.canvas.addEventListener('webglcontextlost', this.handleContextLost);
     this.canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
+    this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.addEventListener('pointerup', this.handlePointerUp);
+    this.canvas.addEventListener('pointermove', this.handlePointerMove);
+    this.canvas.addEventListener('pointerleave', this.handlePointerLeave);
 
     this.initialize();
   }
@@ -106,8 +122,8 @@ export class RagSceneController {
       this.renderer = renderer;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x060a13);
-      scene.fog = new THREE.FogExp2(0x060a13, 0.024);
+      scene.background = new THREE.Color(0xf1f5f9);
+      scene.fog = new THREE.FogExp2(0xf1f5f9, 0.012);
       this.scene = scene;
 
       const { width, height } = this.measureViewport();
@@ -119,7 +135,7 @@ export class RagSceneController {
       controls.dampingFactor = 0.07;
       controls.enablePan = true;
       controls.minDistance = 2.6;
-      controls.maxDistance = 22;
+      controls.maxDistance = 30;
       controls.maxPolarAngle = Math.PI * 0.56;
       controls.minPolarAngle = 0.22;
       controls.addEventListener('start', () => {
@@ -203,17 +219,19 @@ export class RagSceneController {
     const isInitialSync = this.lastStageIndex === -1;
     const stageChanged = state.currentStageIndex !== this.lastStageIndex;
     const resetTriggered = state.cameraResetSeq !== this.lastCameraResetSeq;
+    const overviewChanged = state.overviewMode !== this.lastOverviewMode;
 
-    if (!stageChanged && !resetTriggered) {
+    if (!stageChanged && !resetTriggered && !overviewChanged) {
       return;
     }
 
     this.lastStageIndex = state.currentStageIndex;
     this.lastCameraResetSeq = state.cameraResetSeq;
+    this.lastOverviewMode = state.overviewMode;
 
     const stage = RAG_STAGES[state.currentStageIndex];
-    const [px, py, pz] = stage.camera.position;
-    const [tx, ty, tz] = stage.camera.target;
+    const [px, py, pz] = state.overviewMode ? [0, 7.1, 24] : stage.camera.position;
+    const [tx, ty, tz] = state.overviewMode ? [0, 1.25, 0] : stage.camera.target;
 
     // Pull camera back gently on narrow portrait screens so the 3D stage stays well-framed
     const aspect = this.camera ? this.camera.aspect : 1.5;
@@ -230,7 +248,7 @@ export class RagSceneController {
       this.camera?.position.copy(this.targetCameraPos);
       this.controls?.target.copy(this.targetControlsTarget);
       this.controls?.update();
-      this.boxOpenAmount = state.currentStageIndex === 0 ? 0 : 1;
+      this.boxOpenAmount = state.currentStageIndex === 0 && !state.overviewMode ? 0 : 1;
       this.isCameraTransitioning = false;
     } else {
       this.isCameraTransitioning = true;
@@ -264,7 +282,7 @@ export class RagSceneController {
     }
 
     const state = this.store.getState();
-    const targetOpen = state.currentStageIndex === 0 ? 0 : 1;
+    const targetOpen = state.currentStageIndex === 0 && !state.overviewMode ? 0 : 1;
 
     if (state.reducedMotion) {
       this.boxOpenAmount = targetOpen;
@@ -299,28 +317,129 @@ export class RagSceneController {
     const idx = state.currentStageIndex;
     this.documentPrep?.update(
       elapsedSeconds,
-      idx === 1,
-      state.interactiveModes.chunkBalance,
-      state.reducedMotion
+      state.overviewMode || idx === 1,
+      state.chunkSizeMode,
+      state.reducedMotion,
+      state.selectedFailureId === 'bad-chunking'
     );
-    this.embeddings?.update(elapsedSeconds, idx === 2, state.reducedMotion);
+    this.embeddings?.update(
+      elapsedSeconds,
+      state.overviewMode || idx === 2,
+      state.reducedMotion,
+      state.selectedFailureId === 'embedding-mismatch'
+    );
     this.vectorIndex?.update(
       elapsedSeconds,
-      idx === 3,
+      state.overviewMode || idx === 3,
       state.interactiveModes.annComparison,
       state.reducedMotion
     );
     this.queryRetrieval?.update(
       elapsedSeconds,
-      idx === 4,
+      state.overviewMode || idx === 4,
       state.interactiveModes.topK,
-      state.reducedMotion
+      state.hybridSearch,
+      state.reducedMotion,
+      state.selectedFailureId === 'retrieval-noise'
     );
-    this.generation?.update(elapsedSeconds, idx === 5, state.reducedMotion);
+    this.generation?.update(
+      elapsedSeconds,
+      state.overviewMode || idx === 5,
+      state.reducedMotion,
+      state.selectedFailureId === 'generation-hallucination'
+    );
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   }
+
+  private getIntersectedPart(event: PointerEvent): string | null {
+    if (!this.camera || !this.scene) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    this.pointerNdc.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const intersections = this.raycaster.intersectObjects(this.scene.children, true);
+    for (const intersection of intersections) {
+      let candidate: THREE.Object3D | null = intersection.object;
+      while (candidate && !candidate.userData.partId) candidate = candidate.parent;
+      if (candidate?.userData.partId && typeof candidate.userData.partId === 'string') {
+        const partId = candidate.userData.partId as string;
+        const state = this.store.getState();
+        const shellIsOpen = state.currentStageIndex !== 0 || state.interactiveModes.openBox || state.overviewMode;
+        if (partId === 'black-box' && shellIsOpen) continue;
+        return partId;
+      }
+    }
+    return null;
+  }
+
+  private readonly handlePointerDown = (event: PointerEvent) => {
+    this.pointerDown = new THREE.Vector2(event.clientX, event.clientY);
+  };
+
+  private readonly handlePointerUp = (event: PointerEvent) => {
+    if (!this.pointerDown) return;
+    const moved = this.pointerDown.distanceTo(new THREE.Vector2(event.clientX, event.clientY));
+    this.pointerDown = null;
+    if (moved > 6) return;
+    const partId = this.getIntersectedPart(event);
+    this.selectedPartId = partId;
+    this.refreshPartHighlight();
+    if (partId) this.callbacks.onObjectSelect(partId);
+  };
+
+  private readonly handlePointerMove = (event: PointerEvent) => {
+    if (this.pointerDown) return;
+    const partId = this.getIntersectedPart(event);
+    this.canvas.style.cursor = partId ? 'pointer' : '';
+    if (partId !== this.hoveredPartId) {
+      this.hoveredPartId = partId;
+      this.refreshPartHighlight();
+    }
+  };
+
+  private readonly handlePointerLeave = () => {
+    this.hoveredPartId = null;
+    this.canvas.style.cursor = '';
+    this.refreshPartHighlight();
+  };
+
+  private refreshPartHighlight(): void {
+    this.highlightedMaterials.forEach(({ material, emissive, intensity }) => {
+      material.emissive.copy(emissive);
+      material.emissiveIntensity = intensity;
+    });
+    this.highlightedMaterials.length = 0;
+    if (!this.scene) return;
+    const partId = this.hoveredPartId ?? this.selectedPartId;
+    if (!partId) return;
+
+    const matchingParts: THREE.Object3D[] = [];
+    this.scene.traverse((object) => {
+      if (object.userData.partId === partId) matchingParts.push(object);
+    });
+    const part = matchingParts[0];
+    if (!part) return;
+    part.traverse((object) => {
+      const materials = Array.isArray((object as THREE.Mesh).material)
+        ? (object as THREE.Mesh).material as THREE.Material[]
+        : [(object as THREE.Mesh).material].filter((material): material is THREE.Material => material instanceof THREE.Material);
+      materials.forEach((material) => {
+        if (!(material instanceof THREE.MeshStandardMaterial)) return;
+        this.highlightedMaterials.push({
+          material,
+          emissive: material.emissive.clone(),
+          intensity: material.emissiveIntensity
+        });
+        material.emissive.set(0x38bdf8);
+        material.emissiveIntensity = Math.max(0.65, material.emissiveIntensity);
+      });
+    });
+  };
 
   private teardownRenderer(): void {
     this.stopAnimationLoop();
@@ -342,6 +461,10 @@ export class RagSceneController {
     this.disposed = true;
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+    this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.removeEventListener('pointerup', this.handlePointerUp);
+    this.canvas.removeEventListener('pointermove', this.handlePointerMove);
+    this.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
     this.teardownRenderer();
   }
 }
